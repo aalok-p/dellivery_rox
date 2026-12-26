@@ -10,6 +10,10 @@ class Settings(BaseSettings):
     )
     app_name: str = "dellivery_rescue"
     supabase_db_url: SecretStr = SecretStr("")
+    tms_base_url: str = "https://d2fx6o52qv8n2b.cloudfront.net"
+    tms_api_key: SecretStr = SecretStr("")
+    tms_rate_limit: int = 28
+    tms_timeout: float = 10.0
 
 @lru_cache
 def get_settings() -> Settings:
