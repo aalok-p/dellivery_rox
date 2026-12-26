@@ -1,13 +1,11 @@
 import hashlib
 import re
 from typing import Any
-
 from app.config import get_settings
 from app.models import Case
 
 PHONE_PATTERN = re.compile(r"(?:\+?91[\-\s]?)?[6-9]\d{9}")
 PINCODE_PATTERN = re.compile(r"\b[1-9]\d{5}\b")
-
 
 def normalize_phone(phone: str | None) -> str:
     if not phone:
@@ -15,19 +13,16 @@ def normalize_phone(phone: str | None) -> str:
     digits = re.sub(r"\D", "", phone)
     return digits[-10:]
 
-
 def hash_phone(phone: str | None) -> str:
     digest = hashlib.sha256()
     digest.update(get_settings().pii_salt.encode())
     digest.update(normalize_phone(phone).encode())
     return digest.hexdigest()
 
-
 def replace_known(text: str, value: str | None, placeholder: str) -> str:
     if not value or len(value.strip()) < 3:
         return text
     return re.sub(re.escape(value.strip()), placeholder, text, flags=re.IGNORECASE)
-
 
 def redact_text(text: str, case: Case | None = None) -> str:
     redacted = text
@@ -39,7 +34,6 @@ def redact_text(text: str, case: Case | None = None) -> str:
     redacted = PHONE_PATTERN.sub("[PHONE]", redacted)
     redacted = PINCODE_PATTERN.sub("[PINCODE]", redacted)
     return redacted
-
 
 def safe_case_context(case: Case) -> dict[str, Any]:
     return {
