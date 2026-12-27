@@ -85,7 +85,6 @@ class LlmExtraction(BaseModel):
     day_offset: int | None
     slot: Slot | None
     language: Language | None
-
 class Extraction(BaseModel):
     intent: Intent
     day_offset: int | None = None
@@ -95,6 +94,9 @@ class Extraction(BaseModel):
     landmark: str | None = None
     pincode: str | None = None
     address_given: bool = False
+    model: str | None = None
+    tokens_in: int = 0
+    tokens_out: int = 0
 
 def find_pincodes(text: str) -> list[str]:
     return PINCODE_CANDIDATE.findall(text)
@@ -237,4 +239,7 @@ async def extract(case: Case, text: str) -> Extraction:
         landmark=landmark,
         pincode=pincode,
         address_given=address_given,
+        model=result.model,
+        tokens_in=result.tokens_in,
+        tokens_out=result.tokens_out,
     )

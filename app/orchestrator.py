@@ -3,6 +3,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.cost import record_usage
 from app.extraction import Extraction, extract
 from app.locales import render, resolve_locale
 from app.messages import save_message
@@ -141,6 +142,7 @@ async def handle_turn(
 
     pending = await get_pending(session, case)
     extraction = await extract(case, text)
+    await record_usage(session, case, extraction)
     locale = case_locale(case, text, extraction.language)
     case.language = locale
 
