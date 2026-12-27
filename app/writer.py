@@ -4,6 +4,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.models import WriteIntent
 from app.outbox import claim, mark_confirmed, mark_failed
+from app.pincode import check_pincode
 from app.tms import TmsError, get_tms_client
 
 @dataclass
@@ -30,9 +31,23 @@ async def dispatch(intent: WriteIntent) -> dict[str, Any]:
             note=payload.get("note"),
             idempotency_key=intent.idempotency_key,
         )
+    if intent.action == "address":
+        if not all(payload.get(key) for key in ("line1", "landmark", "city", "pincode")):
+            raise ValueError("address write requires line1, landmark, city and pincode")
+        check = await check_pincode(payload["pincode"])
+        if not check.ok:
+            raise ValueError(f"pincode {payload['pincode']} is not serviceable")
+        return await tms.update_address(
+            intent.awb,
+            line1=payload["line1"],
+            landmark=payload["landmark"],
+            city=payload["city"],
+            pincode=payload["pincode"],
+            idempotency_key=intent.idempotency_key,
+        )
     raise ValueError(f"write action {intent.action} is not implemented yet")
 
-async def execute_intent( session: AsyncSession, intent: WriteIntent) -> WriteOutcome:
+async def execute_intent(session: AsyncSession, intent: WriteIntent) -> WriteOutcome:
     if intent.status in {"confirmed", "reconciled"}:
         return WriteOutcome(
             intent_id=str(intent.id),
