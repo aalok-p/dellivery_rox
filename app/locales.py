@@ -32,6 +32,7 @@ MESSAGES: dict[str, dict[str, str]] = {
         "ask_day_slot": "Please share the day (today, tomorrow, or day after) and slot (morning, afternoon, or evening).",
         "handed_to_ops": "I have shared this with our support team. They will follow up with you.",
         "write_failed": "I could not confirm this update right now. I have shared it with our support team.",
+        "llm_unavailable": "I could not read that right now. Please send your message again in a moment.",
     },
     "hi": {
         "contact": "नमस्ते {name}, मैं Dellivery सपोर्ट से हूँ। आपका {brand} ऑर्डर ({awb}) डिलीवर नहीं हो पाया। क्या हम इसे ठीक करने में मदद करें?",
@@ -55,6 +56,7 @@ MESSAGES: dict[str, dict[str, str]] = {
         "ask_day_slot": "कृपया दिन (आज, कल या परसों) और समय (सुबह, दोपहर या शाम) बताइए।",
         "handed_to_ops": "मैंने यह हमारी सपोर्ट टीम को भेज दिया है। वे आपसे संपर्क करेंगे।",
         "write_failed": "अभी यह अपडेट कन्फर्म नहीं हो पाया। मैंने इसे हमारी सपोर्ट टीम को भेज दिया है।",
+        "llm_unavailable": "अभी मैं आपका संदेश पढ़ नहीं पाया। कृपया थोड़ी देर में फिर भेजें।",
     },
     "ta": {
         "contact": "வணக்கம் {name}, நான் Dellivery ஆதரவிலிருந்து பேசுகிறேன். உங்கள் {brand} ஆர்டர் ({awb}) டெலிவரி செய்ய முடியவில்லை. இதை சரி செய்ய உதவலாமா?",
@@ -78,6 +80,7 @@ MESSAGES: dict[str, dict[str, str]] = {
         "ask_day_slot": "நாள் (இன்று, நாளை, நாளை மறுநாள்) மற்றும் நேரம் (காலை, மதியம், மாலை) தெரிவிக்கவும்.",
         "handed_to_ops": "இதை எங்கள் ஆதரவு குழுவிடம் பகிர்ந்துள்ளேன். அவர்கள் உங்களை தொடர்புகொள்வார்கள்.",
         "write_failed": "இப்போது இந்த மாற்றத்தை உறுதிப்படுத்த முடியவில்லை. இதை எங்கள் ஆதரவு குழுவிடம் பகிர்ந்துள்ளேன்.",
+        "llm_unavailable": "இப்போது உங்கள் செய்தியை படிக்க முடியவில்லை. சிறிது நேரம் கழித்து மீண்டும் அனுப்புங்கள்.",
     },
 }
 

@@ -6,7 +6,6 @@ from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.cost import summarize as summarize_cost
 from app.db import get_session
 from app.models import Case, Event, Message, WriteIntent
 from app.orchestrator import get_pending
@@ -359,23 +358,8 @@ async def kpis(session: AsyncSession = Depends(get_session)):
             "by_status": intent_by_status,
             "by_action": intent_by_action,
         },
-        "cost": await summarize_cost(session, resolved_cases=resolved),
     }
 
-@router.get("/cost")
-async def cost_meter(session: AsyncSession = Depends(get_session)):
-    resolved = int(
-        (
-            await session.execute(
-                select(func.count())
-                .select_from(Case)
-                .where(Case.status == CaseStatus.RESOLVED.value)
-            )
-        ).scalar_one()
-    )
-    return await summarize_cost(session, resolved_cases=resolved)
-
-
 @router.post("/jobs/run")
-async def run_jobs():
-    return await run_once()
+async def run_jobs(include_poll: bool = False):
+    return await run_once(include_poll=include_poll)

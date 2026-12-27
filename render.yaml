@@ -1,0 +1,31 @@
+services:
+  - type: web
+    name: acci-rescue
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: APP_NAME
+        value: dellivery_rescue
+      - key: SUPABASE_DB_URL
+        sync: false
+      - key: TMS_BASE_URL
+        value: https://d2fx6o52qv8n2b.cloudfront.net
+      - key: TMS_API_KEY
+        sync: false
+      - key: OPENROUTER_API_KEY
+        sync: false
+      - key: OPENROUTER_MODEL
+        value: z-ai/glm-5.3:free
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: PII_SALT
+        generateValue: true
+      - key: SCHEDULER_ENABLED
+        value: "true"
+      - key: SCHEDULER_INTERVAL_SECONDS
+        value: "60"
+      - key: POLLER_ENABLED
+        value: "false"

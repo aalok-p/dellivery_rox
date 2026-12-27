@@ -8,10 +8,17 @@ from app.reminders import deliver_reminders, run_no_reply_handoffs
 from app.writer import run_due
 
 
-async def run_once() -> dict[str, Any]:
+async def run_once(*, include_poll: bool | None = None) -> dict[str, Any]:
+    from app.config import get_settings
+    settings = get_settings()
+    if include_poll is None:
+        include_poll = settings.poller_enabled
     summary: dict[str, Any] = {}
-    async with get_session_factory()() as session:
-        summary["poll"] = await poll_once(session)
+    if include_poll:
+        async with get_session_factory()() as session:
+            summary["poll"] = await poll_once(session)
+    else:
+        summary["poll"] = "skipped"
     async with get_session_factory()() as session:
         reminders = await deliver_reminders(session, get_telegram_channel())
         summary["reminders"] = len(reminders)
