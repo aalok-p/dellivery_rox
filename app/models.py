@@ -35,6 +35,7 @@ class Case(Base):
     resolution: Mapped[str | None] = mapped_column(String)
     bot_paused: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
     assigned_to: Mapped[str | None] = mapped_column(String)
+    telegram_chat_id: Mapped[str | None] = mapped_column(String)
     contacted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(
