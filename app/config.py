@@ -19,6 +19,7 @@ class Settings(BaseSettings):
     openrouter_base_url: str = "https://openrouter.ai/api/v1"
     openrouter_model: str = "z-ai/glm-5.3:free"
     openrouter_timeout: float = 30.0
+    telegram_bot_token: SecretStr = SecretStr("")
 
 @lru_cache
 def get_settings() -> Settings:
