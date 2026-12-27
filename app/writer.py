@@ -45,6 +45,10 @@ async def dispatch(intent: WriteIntent) -> dict[str, Any]:
             pincode=payload["pincode"],
             idempotency_key=intent.idempotency_key,
         )
+    if intent.action == "prepaid":
+        return await tms.set_prepaid(
+            intent.awb, idempotency_key=intent.idempotency_key
+        )
     raise ValueError(f"write action {intent.action} is not implemented yet")
 
 async def execute_intent(session: AsyncSession, intent: WriteIntent) -> WriteOutcome:
