@@ -6,6 +6,42 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.models import WriteIntent
 
+MAX_ATTEMPTS = 5
+STALE_SENDING_SECONDS = 60
+
+
+def retry_delay(attempts: int) -> float:
+    return min(300.0, 5.0 * (2 ** max(0, attempts - 1)))
+
+
+def is_due(intent: WriteIntent, now: datetime | None = None) -> bool:
+    now = now or datetime.now(timezone.utc)
+    updated = intent.updated_at or now
+    if updated.tzinfo is None:
+        updated = updated.replace(tzinfo=timezone.utc)
+    if intent.status == "pending":
+        return intent.attempts == 0
+    if intent.status == "failed":
+        if intent.attempts >= MAX_ATTEMPTS:
+            return False
+        return (now - updated).total_seconds() >= retry_delay(intent.attempts)
+    if intent.status == "sending":
+        return (now - updated).total_seconds() >= STALE_SENDING_SECONDS
+    return False
+
+
+async def list_due(
+    session: AsyncSession, *, limit: int = 20, now: datetime | None = None
+) -> list[WriteIntent]:
+    result = await session.execute(
+        select(WriteIntent)
+        .where(WriteIntent.status.in_(["pending", "failed", "sending"]))
+        .order_by(WriteIntent.updated_at.asc())
+        .limit(limit)
+    )
+    return [intent for intent in result.scalars().all() if is_due(intent, now)]
+
+
 def make_idempotency_key(awb: str, action: str, payload: dict[str, Any]) -> str:
     canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"))
     raw = f"{awb}|{action}|{canonical}".encode()
@@ -69,14 +105,12 @@ async def mark_confirmed(session: AsyncSession, intent: WriteIntent, response: d
     await session.flush()
     return intent
 
-
 async def mark_failed(session: AsyncSession, intent: WriteIntent, error: str)-> WriteIntent:
     intent.status = "failed"
     intent.last_error = error
     intent.updated_at = datetime.now(timezone.utc)
     await session.flush()
     return intent
-
 
 async def mark_reconciled(session: AsyncSession, intent: WriteIntent, response: dict[str, Any]) -> WriteIntent:
     intent.status = "reconciled"
