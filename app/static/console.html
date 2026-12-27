@@ -155,20 +155,42 @@
   .takeover-bar { display: flex; align-items: center; gap: 8px; margin-top: 16px; }
   .takeover-bar input { flex: 0 0 160px; min-width: 0; }
   .takeover-bar .note { color: var(--muted); font-size: 12px; }
+  .title-wrap { display: flex; align-items: center; gap: 16px; }
+  .tabs { display: flex; gap: 4px; }
+  .tab {
+    padding: 5px 10px;
+    border-radius: 6px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--muted);
+  }
+  .tab.active { background: var(--inbound); border-color: #c9dcff; color: var(--accent); font-weight: 600; }
+  .audit-wrap { padding: 16px; height: calc(100vh - 57px); }
+  .audit-panel { height: 100%; }
+  .audit-table-wrap { overflow: auto; flex: 1; }
+  .audit-table-wrap table { font-size: 12px; }
+  .audit-table-wrap td { vertical-align: top; }
+  .audit-payload { max-width: 480px; }
+  .audit-payload pre { background: transparent; border: 0; padding: 0; margin: 0; font-size: 11px; }
+  .case-link { background: none; border: 0; padding: 0; color: var(--accent); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; cursor: pointer; }
+  .case-link:hover { text-decoration: underline; }
 </style>
 </head>
 <body>
 <header>
-  <div>
+  <div class="title-wrap">
     <h1 style="display:inline">Dellivery-rox: Ops Console</h1>
-    <span class="sub">NDR recovery desk</span>
+    <nav class="tabs">
+      <button id="tab-cases" class="tab active" type="button">Cases</button>
+      <button id="tab-audit" class="tab" type="button">Audit log</button>
+    </nav>
   </div>
   <div>
     <span class="sub" id="last-updated">not loaded</span>
     <button id="refresh-btn" type="button">Refresh</button>
   </div>
 </header>
-<main>
+<main id="cases-view">
   <section class="panel">
     <div class="panel-head">
       <select id="status-filter" aria-label="Status filter"></select>
@@ -181,12 +203,25 @@
     <div class="detail" id="case-detail"><div class="empty">Select a case to view details.</div></div>
   </section>
 </main>
+<section class="audit-wrap" id="audit-view" hidden>
+  <div class="panel audit-panel">
+    <div class="panel-head">
+      <select id="audit-type-filter" aria-label="Event type filter"></select>
+      <button id="audit-refresh-btn" type="button">Refresh</button>
+    </div>
+    <div class="error" id="audit-error" hidden></div>
+    <div class="audit-table-wrap" id="audit-table"><div class="empty">Loading audit log...</div></div>
+  </div>
+</section>
 <script>
 const STATUSES = [
   "", "new", "contacted", "awaiting_reply", "reminder_sent", "confirming", "writing",
   "resolved", "escalated", "opted_out", "rto", "closed_polite", "no_reply"
 ];
-const state = { status: "", awb: "", selected: null };
+const EVENT_TYPES = [
+  "", "case.status_changed", "case.pending_action", "case.takeover", "case.released", "case.handoff"
+];
+const state = { view: "cases", status: "", awb: "", selected: null, auditType: "" };
 
 function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -402,6 +437,87 @@ function renderDetail(data) {
   }
 }
 
+function setAuditError(message) {
+  const box = document.getElementById("audit-error");
+  if (!message) { box.hidden = true; box.textContent = ""; return; }
+  box.hidden = false;
+  box.textContent = message;
+}
+
+async function loadAudit() {
+  const params = new URLSearchParams();
+  if (state.auditType) params.set("event_type", state.auditType);
+  params.set("limit", "200");
+  try {
+    const data = await api("/api/console/audit?" + params.toString());
+    setAuditError("");
+    renderAudit(data.events || []);
+    document.getElementById("last-updated").textContent = "updated " + new Date().toLocaleTimeString();
+  } catch (error) {
+    setAuditError(error.message);
+  }
+}
+
+function renderAudit(events) {
+  const container = document.getElementById("audit-table");
+  container.replaceChildren();
+  if (!events.length) {
+    container.appendChild(el("div", "empty", "No audit events match."));
+    return;
+  }
+  const table = el("table");
+  const head = el("tr");
+  for (const label of ["Time", "Case", "Event", "Actor", "Payload"]) {
+    head.appendChild(el("th", "", label));
+  }
+  table.appendChild(head);
+  for (const event of events) {
+    const row = el("tr");
+    row.appendChild(el("td", "", fmtTime(event.created_at)));
+    const caseCell = el("td");
+    if (event.case_id) {
+      const link = el("button", "case-link", event.awb || event.case_id.slice(0, 8));
+      link.type = "button";
+      link.title = event.case_id;
+      link.addEventListener("click", function () { openCase(event.case_id); });
+      caseCell.appendChild(link);
+      if (event.brand) caseCell.appendChild(el("div", "sub", event.brand));
+    } else {
+      caseCell.textContent = "-";
+    }
+    row.appendChild(caseCell);
+    row.appendChild(el("td", "", event.event_type));
+    const payload = event.payload || {};
+    row.appendChild(el("td", "", payload.actor || payload.agent || "-"));
+    const payloadCell = el("td", "audit-payload");
+    payloadCell.appendChild(el("pre", "", JSON.stringify(payload)));
+    row.appendChild(payloadCell);
+    table.appendChild(row);
+  }
+  container.appendChild(table);
+}
+
+async function openCase(caseId) {
+  switchView("cases");
+  state.selected = caseId;
+  await loadCases();
+  await loadCase(caseId, false);
+}
+
+function switchView(view) {
+  state.view = view;
+  document.getElementById("cases-view").hidden = view !== "cases";
+  document.getElementById("audit-view").hidden = view !== "audit";
+  document.getElementById("tab-cases").classList.toggle("active", view === "cases");
+  document.getElementById("tab-audit").classList.toggle("active", view === "audit");
+  if (view === "cases") {
+    loadCases();
+    if (state.selected) loadCase(state.selected, true);
+  } else {
+    loadAudit();
+  }
+}
+
 async function caseAction(caseId, action, agent) {
   try {
     const response = await fetch(
@@ -444,11 +560,26 @@ function init() {
     searchTimer = setTimeout(loadCases, 250);
   });
   document.getElementById("refresh-btn").addEventListener("click", function () {
+    if (state.view === "audit") { loadAudit(); return; }
     loadCases();
     if (state.selected) loadCase(state.selected, true);
   });
+  const auditFilter = document.getElementById("audit-type-filter");
+  for (const type of EVENT_TYPES) {
+    const option = el("option", "", type === "" ? "All events" : type);
+    option.value = type;
+    auditFilter.appendChild(option);
+  }
+  auditFilter.addEventListener("change", function () {
+    state.auditType = auditFilter.value;
+    loadAudit();
+  });
+  document.getElementById("audit-refresh-btn").addEventListener("click", loadAudit);
+  document.getElementById("tab-cases").addEventListener("click", function () { switchView("cases"); });
+  document.getElementById("tab-audit").addEventListener("click", function () { switchView("audit"); });
   loadCases();
   setInterval(function () {
+    if (state.view === "audit") { loadAudit(); return; }
     loadCases();
     if (state.selected) loadCase(state.selected, true);
   }, 15000);

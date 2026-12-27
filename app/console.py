@@ -232,3 +232,33 @@ async def release_case(
     await session.commit()
     await session.refresh(case)
     return {"case": case_summary(case)}
+
+@router.get("/audit")
+async def audit_log(
+    event_type: str | None = None,
+    case_id: UUID | None = None,
+    limit: int = Query(default=100, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
+    session: AsyncSession = Depends(get_session)):
+    query = select(Event, Case.awb, Case.brand).join(
+        Case, Case.id == Event.case_id, isouter=True
+    )
+    if event_type:
+        query = query.where(Event.event_type == event_type)
+    if case_id:
+        query = query.where(Event.case_id == case_id)
+    query = query.order_by(Event.id.desc()).limit(limit).offset(offset)
+    rows = (await session.execute(query)).all()
+    return {
+        "events": [
+            {
+                **event_view(event),
+                "case_id": str(event.case_id) if event.case_id else None,
+                "awb": awb,
+                "brand": brand,
+            }
+            for event, awb, brand in rows
+        ],
+        "limit": limit,
+        "offset": offset,
+    }
