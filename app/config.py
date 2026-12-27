@@ -21,6 +21,10 @@ class Settings(BaseSettings):
     openrouter_timeout: float = 30.0
     telegram_bot_token: SecretStr = SecretStr("")
     reminder_delay_minutes: int = 30
+    no_reply_delay_minutes: int = 60
+    llm_input_usd_per_million: float = 0.0
+    llm_output_usd_per_million: float = 0.0
+    usd_to_inr: float = 88.0
 
 @lru_cache
 def get_settings() -> Settings:
