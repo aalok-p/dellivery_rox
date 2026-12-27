@@ -49,7 +49,12 @@ class TelegramChannel:
     async def close(self) -> None:
         await self.http.aclose()
 
+_channel: TelegramChannel | None = None
+
 def get_telegram_channel() -> TelegramChannel:
-    settings = get_settings()
-    token = settings.telegram_bot_token.get_secret_value()
-    return TelegramChannel(token=token)
+    global _channel
+    if _channel is None:
+        settings = get_settings()
+        token = settings.telegram_bot_token.get_secret_value()
+        _channel = TelegramChannel(token=token)
+    return _channel

@@ -20,3 +20,12 @@ async def bind_telegram_chat(session: AsyncSession, case: Case, chat_id: str) ->
     await session.commit()
     await session.refresh(case)
     return case
+
+async def find_case_by_chat(session: AsyncSession, chat_id: str) -> Case | None:
+    result = await session.execute(
+        select(Case)
+        .where(Case.telegram_chat_id == str(chat_id))
+        .order_by(Case.updated_at.desc())
+        .limit(1)
+    )
+    return result.scalar_one_or_none()

@@ -10,7 +10,7 @@ from app.messages import save_message
 from app.models import Case, Event
 from app.pincode import check_pincode
 from app.policy import has_promise
-from app.state import CaseStatus, transition
+from app.state import CaseStatus, TERMINAL, transition
 from app.suppression import is_stop_message, suppress_phone
 from app.validation import next_valid_day, validate_reattempt_date, validate_slot
 
@@ -109,6 +109,9 @@ async def start_contact(session: AsyncSession, case: Case) -> TurnResult:
 
 async def handle_stop(session: AsyncSession, case: Case, locale: str) -> TurnResult:
     await suppress_phone(session, case.customer_phone, "stop")
+    if case.status == CaseStatus.OPTED_OUT.value or case.status in {s.value for s in TERMINAL}:
+        await session.commit()
+        return TurnResult(action="opted_out")
     reply = render(locale, "opted_out")
     await transition(session, case, CaseStatus.OPTED_OUT, actor="customer", resolution="opted_out")
     await clear_pending(session, case)
@@ -136,7 +139,7 @@ async def handle_turn(
     if is_stop_message(text):
         return await handle_stop(session, case, locale)
 
-    if case.bot_paused:
+    if case.bot_paused or case.status in {s.value for s in TERMINAL}:
         await session.commit()
         return TurnResult(action="paused")
 
