@@ -49,6 +49,16 @@ async def dispatch(intent: WriteIntent) -> dict[str, Any]:
         return await tms.set_prepaid(
             intent.awb, idempotency_key=intent.idempotency_key
         )
+    if intent.action == "rto":
+        return await tms.mark_rto(
+            intent.awb,
+            reason=payload.get("reason", "customer_refused"),
+            idempotency_key=intent.idempotency_key,
+        )
+    if intent.action == "opt_out":
+        return await tms.opt_out(
+            intent.awb, idempotency_key=intent.idempotency_key
+        )
     raise ValueError(f"write action {intent.action} is not implemented yet")
 
 async def execute_intent(session: AsyncSession, intent: WriteIntent) -> WriteOutcome:
