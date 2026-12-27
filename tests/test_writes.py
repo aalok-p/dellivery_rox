@@ -95,7 +95,12 @@ def install_stubs():
         )
         stub_module("sqlalchemy.orm", DeclarativeBase=DeclarativeBase, Mapped=Mapped, mapped_column=mapped_column)
         stub_module("sqlalchemy.dialects")
-        stub_module("sqlalchemy.dialects.postgresql", JSONB=ColumnType, UUID=ColumnType)
+        stub_module(
+            "sqlalchemy.dialects.postgresql",
+            JSONB=ColumnType,
+            UUID=ColumnType,
+            insert=lambda *args, **kwargs: None,
+        )
         stub_module("sqlalchemy.ext")
         stub_module(
             "sqlalchemy.ext.asyncio",

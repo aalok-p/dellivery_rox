@@ -20,6 +20,7 @@ class Settings(BaseSettings):
     openrouter_model: str = "z-ai/glm-5.3:free"
     openrouter_timeout: float = 30.0
     telegram_bot_token: SecretStr = SecretStr("")
+    reminder_delay_minutes: int = 30
 
 @lru_cache
 def get_settings() -> Settings:
