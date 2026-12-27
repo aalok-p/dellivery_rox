@@ -116,6 +116,36 @@ def strip_preambles(text: str) -> str:
         cleaned = re.sub(pattern, "", cleaned, flags=re.IGNORECASE | re.DOTALL)
     return cleaned
 
+ADDRESS_CUES = [
+    r"\baddress\b",
+    r"\bpincode\b",
+    r"\bpin code\b",
+    r"\bhouse\b",
+    r"\bflat\b",
+    r"\bplot\b",
+    r"\bdoor\b",
+    r"\bfloor\b",
+    r"\bblock\b",
+    r"\bsector\b",
+    r"\broad\b",
+    r"\bstreet\b",
+    r"\blane\b",
+    r"\bghar\b",
+    r"\bmakaan\b",
+    r"\bmakan\b",
+    r"पता",
+    r"मकान",
+    r"घर",
+    r"पिन",
+    r"गली",
+    r"முகவரி",
+    r"வீடு",
+    r"பின்",
+]
+def has_address_cue(text: str) -> bool:
+    lowered = text.lower()
+    return any(re.search(pattern, lowered, flags=re.IGNORECASE) for pattern in ADDRESS_CUES)
+
 def find_line1(text: str, landmark: str | None) -> str | None:
     body = strip_preambles(text)
     clauses = [clause.strip(" .,") for clause in body.split(",")]
@@ -141,12 +171,18 @@ def find_line1(text: str, landmark: str | None) -> str | None:
         return None
     return line1
 
-def parse_address(text: str) -> tuple[str | None, str | None, str | None]:
+def parse_address(text: str) -> tuple[str | None, str | None, str | None, bool]:
     pincodes = find_pincodes(text)
     pincode = pincodes[-1] if pincodes else None
     landmark = find_landmark(text)
     line1 = find_line1(text, landmark)
-    return line1, landmark, pincode
+    cue = has_address_cue(text)
+    strong = bool(pincode) or (bool(line1) and bool(landmark)) or (cue and (bool(line1) or bool(landmark) or bool(pincode)))
+    if not strong:
+        line1 = None
+        landmark = None
+        pincode = None
+    return line1, landmark, pincode, strong
 
 def detect_day(text: str) -> int | None:
     for offset, patterns in DAY_PATTERNS:
@@ -203,7 +239,7 @@ def schema_for(model: type[BaseModel]) -> dict[str, Any]:
     return schema
 
 async def extract(case: Case, text: str) -> Extraction:
-    line1, landmark, pincode = parse_address(text)
+    line1, landmark, pincode, strong_address = parse_address(text)
     pincodes = find_pincodes(text)
     masked = mask_address(text, line1, landmark, pincodes)
     safe_text = redact_text(masked, case)
@@ -220,8 +256,10 @@ async def extract(case: Case, text: str) -> Extraction:
     )
     llm = LlmExtraction.model_validate(result.content)
 
-    address_given = any(value is not None for value in (line1, landmark, pincode))
-    intent = "address_update" if address_given else llm.intent
+    address_given = strong_address
+    intent = llm.intent
+    if address_given and llm.intent not in {"bargain", "stop", "confirm", "abuse", "rto", "offtopic"}:
+        intent = "address_update"
     day_offset = detect_day(text)
     if day_offset is None:
         day_offset = llm.day_offset

@@ -81,7 +81,7 @@ async def execute_intent(session: AsyncSession, intent: WriteIntent) -> WriteOut
     await claim(session, intent)
     try:
         response = await dispatch(intent)
-    except TmsError as exc:
+    except (TmsError, ValueError) as exc:
         await mark_failed(session, intent, str(exc))
         await session.commit()
         return WriteOutcome(

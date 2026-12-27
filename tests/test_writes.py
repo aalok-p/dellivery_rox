@@ -227,10 +227,12 @@ class WriteFaultTests(unittest.IsolatedAsyncioTestCase):
         with patch("app.writer.get_tms_client", return_value=tms), patch(
             "app.writer.check_pincode", AsyncMock(return_value=SimpleNamespace(ok=False))
         ):
-            with self.assertRaises(ValueError):
-                await writer.execute_intent(session, intent)
+            outcome = await writer.execute_intent(session, intent)
+        self.assertEqual(outcome.status, "failed")
+        self.assertIn("not serviceable", outcome.error or "")
         self.assertEqual(tms.calls, [])
-        self.assertEqual(session.commits, 0)
+        self.assertEqual(intent.status, "failed")
+        self.assertEqual(session.commits, 1)
 
     async def test_serviceable_address_writes_with_key(self):
         session = FakeSession()

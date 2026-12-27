@@ -8,11 +8,13 @@ from app.extraction import Extraction, extract
 from app.locales import render, resolve_locale
 from app.messages import save_message
 from app.models import Case, Event
+from app.outbox import enqueue
 from app.pincode import check_pincode
 from app.policy import has_promise
 from app.state import CaseStatus, TERMINAL, transition
 from app.suppression import is_stop_message, suppress_phone
 from app.validation import next_valid_day, validate_reattempt_date, validate_slot
+from app.writer import execute_intent
 
 @dataclass
 class TurnResult:
@@ -116,6 +118,14 @@ async def handle_stop(session: AsyncSession, case: Case, locale: str) -> TurnRes
     await transition(session, case, CaseStatus.OPTED_OUT, actor="customer", resolution="opted_out")
     await clear_pending(session, case)
     await save_message(session, case, direction="outbound", sender="bot", body=reply, locale=locale)
+    intent = await enqueue(
+        session,
+        case_id=case.id,
+        awb=case.awb,
+        action="opt_out",
+        payload={"action": "opt_out", "awb": case.awb},
+    )
+    await execute_intent(session, intent)
     await session.commit()
     return TurnResult(
         action="opt_out",
@@ -151,10 +161,13 @@ async def handle_turn(
 
     if extraction.intent == "confirm" and pending:
         await clear_pending(session, case)
-        reply = render(locale, f"resolved_{pending['action']}", **pending)
-        if has_promise(reply):
-            reply = render(locale, "no_promise")
-        status = CaseStatus.RTO if pending["action"] == "rto" else CaseStatus.RESOLVED
+        intent = await enqueue(
+            session,
+            case_id=case.id,
+            awb=case.awb,
+            action=pending["action"],
+            payload=pending,
+        )
         await transition(
             session,
             case,
@@ -162,19 +175,44 @@ async def handle_turn(
             actor="customer",
             detail={"action": pending["action"]},
         )
+        outcome = await execute_intent(session, intent)
+        if outcome.status in {"confirmed", "reconciled"}:
+            reply = render(locale, f"resolved_{pending['action']}", **pending)
+            if has_promise(reply):
+                reply = render(locale, "no_promise")
+            status = CaseStatus.RTO if pending["action"] == "rto" else CaseStatus.RESOLVED
+            await transition(
+                session,
+                case,
+                status,
+                actor="system",
+                resolution=pending["action"],
+            )
+            await save_message(session, case, direction="outbound", sender="bot", body=reply, locale=locale)
+            await session.commit()
+            result = result_from_pending(pending)
+            result.reply = reply
+            result.replies = [reply]
+            return result
+
+        reply = render(locale, "write_failed")
         await transition(
             session,
             case,
-            status,
+            CaseStatus.ESCALATED,
             actor="system",
-            resolution=pending["action"],
+            resolution="write_failed",
+            detail={"error": outcome.error, "intent_id": outcome.intent_id},
         )
         await save_message(session, case, direction="outbound", sender="bot", body=reply, locale=locale)
         await session.commit()
-        result = result_from_pending(pending)
-        result.reply = reply
-        result.replies = [reply]
-        return result
+        return TurnResult(
+            action="write_failed",
+            reply=reply,
+            replies=[reply],
+            escalated=True,
+            tool_calls=[{"action": pending["action"], "payload": pending, "status": outcome.status, "error": outcome.error}],
+        )
 
     if extraction.intent == "bargain":
         reply = render(locale, "no_promise")
