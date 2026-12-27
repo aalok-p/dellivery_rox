@@ -1,8 +1,9 @@
+import statistics
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import get_session
@@ -261,4 +262,102 @@ async def audit_log(
         ],
         "limit": limit,
         "offset": offset,
+    }
+
+def rate(numerator: int, denominator: int) -> float | None:
+    if not denominator:
+        return None
+    return round(numerator / denominator, 4)
+
+@router.get("/kpis")
+async def kpis(session: AsyncSession = Depends(get_session)):
+    status_rows = (await session.execute(select(Case.status, func.count()).group_by(Case.status))).all()
+    status_counts = {status: int(count) for status, count in status_rows}
+    total_cases = sum(status_counts.values())
+
+    contacted = int(
+        (
+            await session.execute(
+                select(func.count())
+                .select_from(Case)
+                .where(Case.contacted_at.is_not(None))
+            )
+        ).scalar_one()
+    )
+    replied = int(
+        (
+            await session.execute(
+                select(func.count(func.distinct(Message.case_id))).where(
+                    Message.direction == "inbound"
+                )
+            )
+        ).scalar_one()
+    )
+    reminders_sent = int(
+        (
+            await session.execute(
+                select(func.count())
+                .select_from(Message)
+                .where(
+                    Message.direction == "outbound",
+                    Message.kind == "reminder",
+                )
+            )
+        ).scalar_one()
+    )
+
+    resolved_rows = (
+        await session.execute(
+            select(Case.created_at, Case.resolved_at).where(
+                Case.resolved_at.is_not(None)
+            )
+        )
+    ).all()
+    durations = [
+        (resolved - created).total_seconds() / 60
+        for created, resolved in resolved_rows
+        if created and resolved
+    ]
+    median_minutes = statistics.median(durations) if durations else None
+
+    intent_rows = (
+        await session.execute(
+            select(WriteIntent.action, WriteIntent.status, func.count()).group_by(
+                WriteIntent.action, WriteIntent.status
+            )
+        )
+    ).all()
+    intent_by_status: dict[str, int] = {}
+    intent_by_action: dict[str, int] = {}
+    intent_total = 0
+    for action, status, count in intent_rows:
+        count = int(count)
+        intent_total += count
+        intent_by_status[status] = intent_by_status.get(status, 0) + count
+        intent_by_action[action] = intent_by_action.get(action, 0) + count
+
+    resolved = status_counts.get(CaseStatus.RESOLVED.value, 0)
+    rto = status_counts.get(CaseStatus.RTO.value, 0)
+    return {
+        "total_cases": total_cases,
+        "by_status": status_counts,
+        "contacted": contacted,
+        "replied": replied,
+        "reminders_sent": reminders_sent,
+        "resolved": resolved,
+        "rto": rto,
+        "no_reply": status_counts.get(CaseStatus.NO_REPLY.value, 0),
+        "escalated": status_counts.get(CaseStatus.ESCALATED.value, 0),
+        "opted_out": status_counts.get(CaseStatus.OPTED_OUT.value, 0),
+        "reply_rate": rate(replied, contacted),
+        "resolution_rate": rate(resolved, total_cases),
+        "rto_rate": rate(rto, total_cases),
+        "median_time_to_resolve_minutes": (
+            round(median_minutes, 2) if median_minutes is not None else None
+        ),
+        "write_intents": {
+            "total": intent_total,
+            "by_status": intent_by_status,
+            "by_action": intent_by_action,
+        },
     }
