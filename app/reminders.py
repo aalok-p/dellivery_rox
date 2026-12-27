@@ -7,7 +7,7 @@ from app.channels.base import OutboundMessage
 from app.config import get_settings
 from app.locales import render, resolve_locale
 from app.messages import queue_reminder
-from app.models import Case
+from app.models import Case, Event
 from app.state import CaseStatus, transition
 from app.suppression import is_suppressed
 
@@ -18,6 +18,12 @@ class Reminder:
     recipient_id: str | None
     locale: str
     text: str
+
+@dataclass
+class Handoff:
+    case_id: str
+    awb: str
+    reason: str
 
 async def find_due_reminders(session: AsyncSession, *, now: datetime | None = None, limit: int = 50) -> list[Case]:
     now = now or datetime.now(timezone.utc)
@@ -96,3 +102,51 @@ async def deliver_reminders(session: AsyncSession, channel, *, now: datetime | N
         )
         delivered.append(reminder)
     return delivered
+
+async def find_no_reply_cases(session: AsyncSession, *, now: datetime | None = None, limit: int = 50) -> list[Case]:
+    now = now or datetime.now(timezone.utc)
+    cutoff = now - timedelta(minutes=get_settings().no_reply_delay_minutes)
+    result = await session.execute(
+        select(Case)
+        .where(
+            Case.status == CaseStatus.REMINDER_SENT.value,
+            Case.updated_at <= cutoff,
+        )
+        .order_by(Case.updated_at.asc())
+        .limit(limit)
+    )
+    return list(result.scalars().all())
+
+async def handoff_no_reply(session: AsyncSession, case: Case) -> Handoff | None:
+    if case.status != CaseStatus.REMINDER_SENT.value:
+        return None
+    await transition(
+        session,
+        case,
+        CaseStatus.NO_REPLY,
+        actor="system",
+        resolution="no_reply",
+    )
+    session.add(
+        Event(
+            case_id=case.id,
+            ndr_id=case.ndr_id,
+            event_type="case.handoff",
+            payload={
+                "case_id": str(case.id),
+                "awb": case.awb,
+                "reason": "no_reply",
+                "queue": "ops",
+            },
+        )
+    )
+    await session.commit()
+    return Handoff(case_id=str(case.id), awb=case.awb, reason="no_reply")
+
+async def run_no_reply_handoffs(session: AsyncSession, *, now: datetime | None = None, limit: int = 50) -> list[Handoff]:
+    handoffs: list[Handoff] = []
+    for case in await find_no_reply_cases(session, now=now, limit=limit):
+        handoff = await handoff_no_reply(session, case)
+        if handoff:
+            handoffs.append(handoff)
+    return handoffs
