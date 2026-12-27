@@ -1,6 +1,8 @@
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Any
 from fastapi import Body, Depends, FastAPI
+from fastapi.responses import FileResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import get_settings
 from app.console import router as console_router
@@ -16,9 +18,15 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="Dellivery rescue", lifespan=lifespan)
 app.include_router(console_router)
 
+CONSOLE_UI = Path(__file__).parent / "static" / "console.html"
+
 @app.get("/health")
 async def health():
     return {"status": "ok"}
+
+@app.get("/ops", include_in_schema=False)
+async def ops_console():
+    return FileResponse(CONSOLE_UI)
 
 @app.post("/webhooks/tms")
 async def tms_webhook(payload: dict[str, Any] = Body(...), session: AsyncSession = Depends(get_session)):
