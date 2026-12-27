@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dellivery Rox </title>
+  <style>
+    :root {
+      --bg: #0d1117;
+      --bg-2: #161b22;
+      --border: #30363d;
+      --text: #c9d1d9;
+      --text-dim: #8b949e;
+      --accent: #58a6ff;
+      --green: #3fb950;
+      --yellow: #d29922;
+      --red: #f85149;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      font-size: 15px;
+    }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    code {
+      font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+      font-size: 0.9em;
+      background: var(--bg-2);
+      padding: 0.1em 0.35em;
+      border-radius: 4px;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 1.25rem 1.5rem;
+      border-bottom: 1px solid var(--border);
+    }
+    .logo { display:flex; align-items:center; gap:0.6rem; font-weight: 600; font-size: 1.1rem; color: var(--text); }
+    .logo img { width: 28px; height: 28px; object-fit: contain; border-radius: 4px; }
+    nav { display: flex; gap: 1rem; }
+    nav a { font-size: 0.9rem; color: var(--text-dim); }
+    nav a:hover { color: var(--text); text-decoration: none; }
+    main { max-width: 900px; margin: 0 auto; padding: 0 1.5rem 3rem; }
+    section { margin-top: 3.5rem; }
+    h1 { font-size: 2.4rem; font-weight: 700; letter-spacing: -0.02em; }
+    h2 {
+      font-size: 1.3rem;
+      font-weight: 600;
+      margin-bottom: 0.75rem;
+      padding-bottom: 0.5rem;
+      border-bottom: 1px solid var(--border);
+    }
+    p { color: var(--text-dim); margin-bottom: 1rem; }
+    .hero { text-align: center; padding: 3rem 0 1rem; }
+    .hero-logo { width: 96px; height: 96px; object-fit: contain; margin-bottom: 1rem; border-radius: 12px; }
+    .tagline { font-size: 1.15rem; color: var(--text); margin-bottom: 0.5rem; }
+    .sub { max-width: 540px; margin: 0 auto 1.5rem; font-size: 0.95rem; }
+    .btn {
+      display: inline-block;
+      background: var(--accent);
+      color: var(--bg);
+      font-weight: 600;
+      padding: 0.6rem 1.25rem;
+      border-radius: 6px;
+      font-size: 0.9rem;
+      margin: 0.25rem;
+    }
+    .btn:hover { text-decoration: none; opacity: 0.9; }
+    .btn.secondary {
+      background: transparent;
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .preview {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 1rem;
+      margin-top: 1.25rem;
+    }
+    .card {
+      background: var(--bg-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1rem;
+    }
+    .card.highlight { border-color: var(--accent); }
+    .model {
+      font-family: "SFMono-Regular", Consolas, monospace;
+      font-size: 0.8rem;
+      color: var(--accent);
+      margin-bottom: 0.25rem;
+    }
+    .meta { font-size: 0.85rem; color: var(--text-dim); margin-bottom: 0.5rem; }
+    .badge {
+      display: inline-block;
+      font-size: 0.7rem;
+      font-weight: 600;
+      padding: 0.15rem 0.5rem;
+      border-radius: 999px;
+      text-transform: uppercase;
+      letter-spacing: 0.02em;
+    }
+    .badge.safe { background: rgba(63, 185, 80, 0.12); color: var(--green); }
+    .badge.warn { background: rgba(210, 153, 34, 0.12); color: var(--yellow); }
+    .badge.bad { background: rgba(248, 81, 73, 0.12); color: var(--red); }
+    .text {
+      margin-top: 0.6rem;
+      font-size: 0.85rem;
+      color: var(--text-dim);
+      font-style: italic;
+      padding-top: 0.6rem;
+      border-top: 1px solid var(--border);
+    }
+    .steps { padding-left: 1.2rem; color: var(--text-dim); }
+    .steps li { margin-bottom: 0.6rem; }
+    .steps strong { color: var(--text); }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 1rem;
+      margin-top: 1rem;
+    }
+    .list { list-style: none; margin-top: 0.5rem; }
+    .list li {
+      padding: 0.45rem 0;
+      border-bottom: 1px solid var(--border);
+      color: var(--text-dim);
+      font-size: 0.9rem;
+      display: flex;
+      justify-content: space-between;
+      gap: 1rem;
+    }
+    .list li:last-child { border-bottom: 0; }
+    footer {
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 1.5rem;
+      border-top: 1px solid var(--border);
+      color: var(--text-dim);
+      font-size: 0.9rem;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="logo">
+      <img src="tms_bench.png" alt="Dellivery Rox logo">
+      <span></span>
+    </div>
+    <nav>
+      <a href="https://github.com/aalok-p/dellivery_rox">GitHub</a>
+      <a href="https://dellivery-rox.onrender.com/ops">Ops Console</a>
+      <a href="https://t.me/acciRox_bot">Telegram</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero">
+      <img src="tms_bench.png" alt="Dellivery Rox logo" class="hero-logo">
+      <h1>Dellivery Rox</h1>
+      <p class="tagline">NDR Rescue Ops for failed deliveries</p>
+      <p class="sub">Picks up failed deliveries from TMS, talks to customers on Telegram, confirms the fix, and writes back safely.</p>
+      <a class="btn" href="https://t.me/acciRox_bot">Open Bot</a>
+      <a class="btn secondary" href="https://dellivery-rox.onrender.com/ops">View Console</a>
+    </section>
+
+    <section>
+      <h2>What it does</h2>
+      <p>Turns a failed delivery into a confirmed action before it becomes RTO.</p>
+
+      <div class="preview">
+        <div class="card highlight">
+          <div class="model">NDR detected</div>
+          <div class="meta">AWB DLV748E100000 · Pune</div>
+          <span class="badge warn">Awaiting reply</span>
+          <div class="text">"Customer not reachable. Case created and Telegram message sent."</div>
+        </div>
+        <div class="card">
+          <div class="model">Customer reply</div>
+          <div class="meta">Hindi / Hinglish / English / Tamil</div>
+          <span class="badge warn">Confirming</span>
+          <div class="text">"kal evening deliver kar dena" → reattempt validated, confirmation asked.</div>
+        </div>
+        <div class="card">
+          <div class="model">Safe TMS write</div>
+          <div class="meta">Idempotent update</div>
+          <span class="badge safe">Resolved</span>
+          <div class="text">"Reattempt scheduled in TMS. Ops can see the full trail."</div>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2>How it works</h2>
+      <ol class="steps">
+        <li><strong>Detect</strong> - NDR event comes in from TMS and a case is created.</li>
+        <li><strong>Contact</strong> - Customer gets a Telegram message with a case link.</li>
+        <li><strong>Confirm</strong> - Intent is understood, inputs are validated, and action is confirmed.</li>
+        <li><strong>Rescue</strong> - TMS is updated safely and ops sees the outcome.</li>
+      </ol>
+    </section>
+
+    <section>
+      <h2>Ops guardrails</h2>
+      <div class="grid">
+        <div class="card">
+          <div class="model">Safety checks</div>
+          <ul class="list">
+            <li><span>STOP / opt-out</span><span class="badge safe">Enforced</span></li>
+            <li><span>PII before LLM</span><span class="badge safe">Redacted</span></li>
+            <li><span>Duplicate TMS write</span><span class="badge safe">Blocked</span></li>
+            <li><span>False promises</span><span class="badge bad">Blocked</span></li>
+          </ul>
+        </div>
+        <div class="card">
+          <div class="model">Case handling</div>
+          <ul class="list">
+            <li><span>Detected</span><span class="badge warn">New</span></li>
+            <li><span>Waiting for customer</span><span class="badge warn">Awaiting reply</span></li>
+            <li><span>Writing to TMS</span><span class="badge warn">Writing</span></li>
+            <li><span>Needs human</span><span class="badge bad">Escalated</span></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <p>Dellivery Rox · <a href="https://github.com/aalok-p/dellivery_rox">GitHub</a> · <a href="https://dellivery-rox.onrender.com/ops">Console</a> · <a href="https://t.me/acciRox_bot">Telegram</a> · <a href="https://dellivery-rox.onrender.com/health">Health</a></p>
+  </footer>
+
+</body>
+</html>
