@@ -5,7 +5,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.extraction import Extraction, extract
 from app.locales import render, resolve_locale
-from app.models import Case, Event, Message
+from app.messages import save_message
+from app.models import Case, Event
 from app.pincode import check_pincode
 from app.policy import has_promise
 from app.state import CaseStatus, transition
@@ -32,25 +33,6 @@ def case_locale(case: Case, text: str | None = None, detected: str | None = None
         customer_text=text,
         preferred_language=case.preferred_language or case.language,
         detected=detected,
-    )
-
-async def save_message(
-    session: AsyncSession,
-    case: Case,
-    *,
-    direction: str,
-    sender: str,
-    body: str,
-    locale: str | None = None) -> None:
-    session.add(
-        Message(
-            case_id=case.id,
-            direction=direction,
-            sender=sender,
-            channel="telegram",
-            locale=locale,
-            body=body,
-        )
     )
 
 async def set_pending(session: AsyncSession, case: Case, action: dict[str, Any]) -> None:
@@ -118,7 +100,9 @@ async def start_contact(session: AsyncSession, case: Case) -> TurnResult:
     await transition(session, case, CaseStatus.AWAITING_REPLY, actor="bot")
     case.language = locale
     case.contacted_at = case.contacted_at or case.updated_at
-    await save_message(session, case, direction="outbound", sender="bot", body=reply, locale=locale)
+    await save_message(
+        session, case, direction="outbound", sender="bot", body=reply, locale=locale, kind="contact"
+    )
     await session.commit()
     return TurnResult(action="contacted", reply=reply, replies=[reply])
 

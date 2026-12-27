@@ -30,6 +30,7 @@ MESSAGES: dict[str, dict[str, str]] = {
         "reminder": "Just checking in about your {brand} order ({awb}). If you still want the delivery, please reply with a preferred day and slot.",
         "invalid_pincode": "That pincode does not look serviceable or is incomplete. Please share the correct 6-digit pincode.",
         "ask_day_slot": "Please share the day (today, tomorrow, or day after) and slot (morning, afternoon, or evening).",
+        "handed_to_ops": "I have shared this with our support team. They will follow up with you.",
     },
     "hi": {
         "contact": "नमस्ते {name}, मैं Dellivery सपोर्ट से हूँ। आपका {brand} ऑर्डर ({awb}) डिलीवर नहीं हो पाया। क्या हम इसे ठीक करने में मदद करें?",
@@ -51,6 +52,7 @@ MESSAGES: dict[str, dict[str, str]] = {
         "reminder": "आपके {brand} ऑर्डर ({awb}) के बारे में याद दिला रहे हैं। अगर आप डिलीवरी चाहते हैं, तो कृपया दिन और समय बताइए।",
         "invalid_pincode": "यह पिनकोड सही नहीं लग रहा या अधूरा है। कृपया सही 6 अंकों का पिनकोड भेजें।",
         "ask_day_slot": "कृपया दिन (आज, कल या परसों) और समय (सुबह, दोपहर या शाम) बताइए।",
+        "handed_to_ops": "मैंने यह हमारी सपोर्ट टीम को भेज दिया है। वे आपसे संपर्क करेंगे।",
     },
     "ta": {
         "contact": "வணக்கம் {name}, நான் Dellivery ஆதரவிலிருந்து பேசுகிறேன். உங்கள் {brand} ஆர்டர் ({awb}) டெலிவரி செய்ய முடியவில்லை. இதை சரி செய்ய உதவலாமா?",
@@ -72,22 +74,23 @@ MESSAGES: dict[str, dict[str, str]] = {
         "reminder": "உங்கள் {brand} ஆர்டர் ({awb}) குறித்து நினைவூட்டல். டெலிவரி வேண்டுமானால் விருப்பமான நாள் மற்றும் நேரத்தை பதிலளிக்கவும்.",
         "invalid_pincode": "இந்த பின்கோடு சரியாக இல்லை அல்லது முழுமையாக இல்லை. சரியான 6 இலக்க பின்கோடை அனுப்புங்கள்.",
         "ask_day_slot": "நாள் (இன்று, நாளை, நாளை மறுநாள்) மற்றும் நேரம் (காலை, மதியம், மாலை) தெரிவிக்கவும்.",
+        "handed_to_ops": "இதை எங்கள் ஆதரவு குழுவிடம் பகிர்ந்துள்ளேன். அவர்கள் உங்களை தொடர்புகொள்வார்கள்.",
     },
 }
 
-def resolve_locale(
-    *,
-    customer_text: str | None = None,
-    preferred_language: str | None = None,
-    detected: str | None = None) -> str:
-    if detected:
+SUPPORTED = {"en", "hi", "ta"}
+
+def resolve_locale(*, customer_text: str | None = None, preferred_language: str | None = None, detected: str | None = None) -> str:
+    if detected in SUPPORTED:
         return detected
+    if detected == "hinglish":
+        return "en"
     if customer_text:
         if any("\u0B80" <= char <= "\u0BFF" for char in customer_text):
             return "ta"
         if any("\u0900" <= char <= "\u097F" for char in customer_text):
             return "hi"
-    if preferred_language in {"en", "hi", "ta"}:
+    if preferred_language in SUPPORTED:
         return preferred_language
     return "en"
 
@@ -100,5 +103,7 @@ def render(locale: str, key: str, **values: Any) -> str:
     template = messages.get(key) or MESSAGES["en"][key]
     text = template
     for name, value in values.items():
+        if name == "slot" and locale in LABELS:
+            value = format_slot(locale, str(value))
         text = text.replace("{" + name + "}", str(value))
     return text

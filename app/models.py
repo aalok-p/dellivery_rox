@@ -73,6 +73,7 @@ class Message(Base):
     sender: Mapped[str] = mapped_column(String, nullable=False)
     channel: Mapped[str] = mapped_column(String, server_default=text("'telegram'"))
     locale: Mapped[str | None] = mapped_column(String)
+    kind: Mapped[str] = mapped_column(String, server_default=text("'reply'"))
     body: Mapped[str] = mapped_column(String, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=text("now()")
