@@ -3,6 +3,7 @@ from typing import Any
 from fastapi import Body, Depends, FastAPI
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import get_settings
+from app.console import router as console_router
 from app.db import get_session
 from app.ingest import ingest_ndr
 
@@ -13,6 +14,7 @@ async def lifespan(app: FastAPI):
     yield
 
 app = FastAPI(title="Dellivery rescue", lifespan=lifespan)
+app.include_router(console_router)
 
 @app.get("/health")
 async def health():

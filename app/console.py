@@ -1,0 +1,166 @@
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.db import get_session
+from app.models import Case, Event, Message, WriteIntent
+from app.orchestrator import get_pending
+
+router = APIRouter(prefix="/api/console", tags=["console"])
+
+
+def iso(value):
+    return value.isoformat() if value else None
+
+
+def case_summary(case: Case) -> dict:
+    return {
+        "id": str(case.id),
+        "ndr_id": case.ndr_id,
+        "awb": case.awb,
+        "brand": case.brand,
+        "reason_code": case.reason_code,
+        "status": case.status,
+        "resolution": case.resolution,
+        "payment_mode": case.payment_mode,
+        "cod_amount": case.cod_amount,
+        "customer_name": case.customer_name,
+        "customer_phone": case.customer_phone,
+        "city": case.city,
+        "pincode": case.pincode,
+        "preferred_language": case.preferred_language,
+        "language": case.language,
+        "assigned_to": case.assigned_to,
+        "bot_paused": case.bot_paused,
+        "telegram_chat_id": case.telegram_chat_id,
+        "contacted_at": iso(case.contacted_at),
+        "resolved_at": iso(case.resolved_at),
+        "created_at": iso(case.created_at),
+        "updated_at": iso(case.updated_at),
+    }
+
+
+def message_view(message: Message) -> dict:
+    return {
+        "id": str(message.id),
+        "direction": message.direction,
+        "sender": message.sender,
+        "channel": message.channel,
+        "locale": message.locale,
+        "kind": message.kind,
+        "body": message.body,
+        "created_at": iso(message.created_at),
+    }
+
+
+def event_view(event: Event) -> dict:
+    return {
+        "id": event.id,
+        "event_type": event.event_type,
+        "payload": event.payload,
+        "created_at": iso(event.created_at),
+    }
+
+
+def intent_view(intent: WriteIntent) -> dict:
+    return {
+        "id": str(intent.id),
+        "awb": intent.awb,
+        "action": intent.action,
+        "status": intent.status,
+        "payload": intent.payload,
+        "idempotency_key": intent.idempotency_key,
+        "attempts": intent.attempts,
+        "last_error": intent.last_error,
+        "tms_response": intent.tms_response,
+        "created_at": iso(intent.created_at),
+        "updated_at": iso(intent.updated_at),
+    }
+
+
+async def load_case(session: AsyncSession, case_id: UUID) -> Case:
+    case = await session.get(Case, case_id)
+    if not case:
+        raise HTTPException(status_code=404, detail="case not found")
+    return case
+
+
+@router.get("/cases")
+async def list_cases(
+    status: str | None = None,
+    awb: str | None = None,
+    limit: int = Query(default=50, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
+    session: AsyncSession = Depends(get_session),
+):
+    query = select(Case)
+    if status:
+        query = query.where(Case.status == status)
+    if awb:
+        query = query.where(Case.awb == awb)
+    query = query.order_by(Case.updated_at.desc()).limit(limit).offset(offset)
+    result = await session.execute(query)
+    cases = result.scalars().all()
+    return {"cases": [case_summary(case) for case in cases], "limit": limit, "offset": offset}
+
+
+@router.get("/cases/{case_id}")
+async def get_case(case_id: UUID, session: AsyncSession = Depends(get_session)):
+    case = await load_case(session, case_id)
+    messages = (
+        await session.execute(
+            select(Message)
+            .where(Message.case_id == case.id)
+            .order_by(Message.created_at.asc(), Message.id.asc())
+        )
+    ).scalars().all()
+    events = (
+        await session.execute(
+            select(Event)
+            .where(Event.case_id == case.id)
+            .order_by(Event.id.asc())
+        )
+    ).scalars().all()
+    intents = (
+        await session.execute(
+            select(WriteIntent)
+            .where(WriteIntent.case_id == case.id)
+            .order_by(WriteIntent.created_at.asc())
+        )
+    ).scalars().all()
+    return {
+        "case": case_summary(case),
+        "messages": [message_view(message) for message in messages],
+        "events": [event_view(event) for event in events],
+        "write_intents": [intent_view(intent) for intent in intents],
+        "pending_action": await get_pending(session, case),
+    }
+
+
+@router.get("/cases/{case_id}/messages")
+async def get_case_messages(case_id: UUID, session: AsyncSession = Depends(get_session)):
+    case = await load_case(session, case_id)
+    messages = (
+        await session.execute(
+            select(Message)
+            .where(Message.case_id == case.id)
+            .order_by(Message.created_at.asc(), Message.id.asc())
+        )
+    ).scalars().all()
+    return {"messages": [message_view(message) for message in messages]}
+
+
+@router.get("/write-intents")
+async def list_write_intents(
+    status: str | None = None,
+    limit: int = Query(default=100, ge=1, le=300),
+    session: AsyncSession = Depends(get_session),
+):
+    query = select(WriteIntent)
+    if status:
+        query = query.where(WriteIntent.status == status)
+    query = query.order_by(WriteIntent.updated_at.desc()).limit(limit)
+    result = await session.execute(query)
+    return {"write_intents": [intent_view(intent) for intent in result.scalars().all()]}
