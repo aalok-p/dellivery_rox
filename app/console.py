@@ -10,18 +10,16 @@ from app.cost import summarize as summarize_cost
 from app.db import get_session
 from app.models import Case, Event, Message, WriteIntent
 from app.orchestrator import get_pending
+from app.scheduler import run_once
 from app.state import CaseStatus, can_transition, now, transition
 
 router = APIRouter(prefix="/api/console", tags=["console"])
-
-
 class TakeoverRequest(BaseModel):
     agent: str = "ops"
 
 
 def iso(value):
     return value.isoformat() if value else None
-
 
 def case_summary(case: Case) -> dict:
     return {
@@ -376,3 +374,8 @@ async def cost_meter(session: AsyncSession = Depends(get_session)):
         ).scalar_one()
     )
     return await summarize_cost(session, resolved_cases=resolved)
+
+
+@router.post("/jobs/run")
+async def run_jobs():
+    return await run_once()

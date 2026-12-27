@@ -25,6 +25,8 @@ class Settings(BaseSettings):
     llm_input_usd_per_million: float = 0.0
     llm_output_usd_per_million: float = 0.0
     usd_to_inr: float = 88.0
+    scheduler_enabled: bool = True
+    scheduler_interval_seconds: int = 60
 
 @lru_cache
 def get_settings() -> Settings:

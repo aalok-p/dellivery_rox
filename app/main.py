@@ -1,3 +1,4 @@
+import asyncio
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
@@ -12,6 +13,7 @@ from app.case_links import bind_telegram_chat, find_case_by_chat, resolve_case_t
 from app.channels.base import OutboundMessage
 from app.channels.telegram import get_telegram_channel
 from app.orchestrator import handle_turn
+from app.scheduler import run_loop, run_once
 from app.state import CaseStatus
 from app.case_links import bind_telegram_chat, find_case_by_chat, resolve_case_token
 from app.channels.base import OutboundMessage
@@ -23,7 +25,16 @@ from app.state import CaseStatus
 async def lifespan(app: FastAPI):
     settings = get_settings()
     app.state.settings = settings
+    stop = asyncio.Event()
+    task = None
+    if settings.scheduler_enabled and settings.supabase_db_url.get_secret_value():
+        task = asyncio.create_task(run_loop(stop, settings.scheduler_interval_seconds))
+    app.state.scheduler_stop = stop
+    app.state.scheduler_task = task
     yield
+    stop.set()
+    if task:
+        task.cancel()
 
 app = FastAPI(title="Dellivery rescue", lifespan=lifespan)
 app.include_router(console_router)
