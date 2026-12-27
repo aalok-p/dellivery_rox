@@ -1,14 +1,20 @@
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import get_session
 from app.models import Case, Event, Message, WriteIntent
 from app.orchestrator import get_pending
+from app.state import CaseStatus, can_transition, now, transition
 
 router = APIRouter(prefix="/api/console", tags=["console"])
+
+
+class TakeoverRequest(BaseModel):
+    agent: str = "ops"
 
 
 def iso(value):
@@ -105,7 +111,6 @@ async def list_cases(
     cases = result.scalars().all()
     return {"cases": [case_summary(case) for case in cases], "limit": limit, "offset": offset}
 
-
 @router.get("/cases/{case_id}")
 async def get_case(case_id: UUID, session: AsyncSession = Depends(get_session)):
     case = await load_case(session, case_id)
@@ -138,7 +143,6 @@ async def get_case(case_id: UUID, session: AsyncSession = Depends(get_session)):
         "pending_action": await get_pending(session, case),
     }
 
-
 @router.get("/cases/{case_id}/messages")
 async def get_case_messages(case_id: UUID, session: AsyncSession = Depends(get_session)):
     case = await load_case(session, case_id)
@@ -151,16 +155,80 @@ async def get_case_messages(case_id: UUID, session: AsyncSession = Depends(get_s
     ).scalars().all()
     return {"messages": [message_view(message) for message in messages]}
 
-
 @router.get("/write-intents")
-async def list_write_intents(
-    status: str | None = None,
-    limit: int = Query(default=100, ge=1, le=300),
-    session: AsyncSession = Depends(get_session),
-):
+async def list_write_intents( status: str | None = None, limit: int = Query(default=100, ge=1, le=300), session: AsyncSession = Depends(get_session)):
     query = select(WriteIntent)
     if status:
         query = query.where(WriteIntent.status == status)
     query = query.order_by(WriteIntent.updated_at.desc()).limit(limit)
     result = await session.execute(query)
     return {"write_intents": [intent_view(intent) for intent in result.scalars().all()]}
+
+@router.post("/cases/{case_id}/takeover")
+async def takeover_case(case_id: UUID, body: TakeoverRequest, session: AsyncSession = Depends(get_session)):
+    case = await load_case(session, case_id)
+    agent = body.agent.strip() or "ops"
+    previous = case.status
+    if case.status != CaseStatus.ESCALATED.value:
+        if not can_transition(case.status, CaseStatus.ESCALATED):
+            raise HTTPException(
+                status_code=409,
+                detail=f"cannot take over case in status {case.status}",
+            )
+        await transition(
+            session,
+            case,
+            CaseStatus.ESCALATED,
+            actor=agent,
+            detail={"agent": agent},
+        )
+    else:
+        case.updated_at = now()
+    case.bot_paused = True
+    case.assigned_to = agent
+    session.add(
+        Event(
+            case_id=case.id,
+            ndr_id=case.ndr_id,
+            event_type="case.takeover",
+            payload={"agent": agent, "from": previous},
+        )
+    )
+    await session.commit()
+    await session.refresh(case)
+    return {"case": case_summary(case)}
+
+@router.post("/cases/{case_id}/release")
+async def release_case(
+    case_id: UUID,
+    body: TakeoverRequest,
+    session: AsyncSession = Depends(get_session)):
+    case = await load_case(session, case_id)
+    if not case.bot_paused:
+        raise HTTPException(status_code=409, detail="case is not paused")
+    if not can_transition(case.status, CaseStatus.AWAITING_REPLY):
+        raise HTTPException(
+            status_code=409,
+            detail=f"cannot release case in status {case.status}",
+        )
+    agent = body.agent.strip() or case.assigned_to or "ops"
+    case.bot_paused = False
+    case.assigned_to = None
+    await transition(
+        session,
+        case,
+        CaseStatus.AWAITING_REPLY,
+        actor=agent,
+        detail={"agent": agent},
+    )
+    session.add(
+        Event(
+            case_id=case.id,
+            ndr_id=case.ndr_id,
+            event_type="case.released",
+            payload={"agent": agent},
+        )
+    )
+    await session.commit()
+    await session.refresh(case)
+    return {"case": case_summary(case)}

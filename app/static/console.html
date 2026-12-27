@@ -152,6 +152,9 @@
   .event-row .etype { font-weight: 600; font-size: 12px; }
   .event-row .etime { color: var(--muted); font-size: 11px; }
   .event-row pre { margin-top: 4px; font-size: 11px; background: transparent; border: 0; padding: 0; }
+  .takeover-bar { display: flex; align-items: center; gap: 8px; margin-top: 16px; }
+  .takeover-bar input { flex: 0 0 160px; min-width: 0; }
+  .takeover-bar .note { color: var(--muted); font-size: 12px; }
 </style>
 </head>
 <body>
@@ -315,6 +318,30 @@ function renderDetail(data) {
   meta.appendChild(metaItem("Resolved", fmtTime(item.resolved_at)));
   detail.appendChild(meta);
 
+  const bar = el("div", "takeover-bar");
+  if (item.bot_paused) {
+    bar.appendChild(el("span", "badge escalated", "Bot paused"));
+    bar.appendChild(el("span", "note", "Assigned to " + (item.assigned_to || "ops") + ". Bot will not reply."));
+    const releaseBtn = el("button", "", "Release to bot");
+    releaseBtn.addEventListener("click", function () {
+      caseAction(item.id, "release", item.assigned_to || "ops");
+    });
+    bar.appendChild(releaseBtn);
+  } else {
+    const agentInput = document.createElement("input");
+    agentInput.type = "search";
+    agentInput.placeholder = "Agent name";
+    agentInput.value = "ops";
+    agentInput.setAttribute("aria-label", "Agent name");
+    const takeBtn = el("button", "", "Take over");
+    takeBtn.addEventListener("click", function () {
+      caseAction(item.id, "takeover", agentInput.value || "ops");
+    });
+    bar.appendChild(agentInput);
+    bar.appendChild(takeBtn);
+  }
+  detail.appendChild(bar);
+
   if (data.pending_action) {
     detail.appendChild(el("h3", "", "Pending action"));
     const pre = el("pre", "", JSON.stringify(data.pending_action, null, 2));
@@ -372,6 +399,29 @@ function renderDetail(data) {
       row.appendChild(el("pre", "", JSON.stringify(event.payload || {}, null, 2)));
       detail.appendChild(row);
     }
+  }
+}
+
+async function caseAction(caseId, action, agent) {
+  try {
+    const response = await fetch(
+      "/api/console/cases/" + encodeURIComponent(caseId) + "/" + action,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ agent: agent || "ops" })
+      }
+    );
+    if (!response.ok) {
+      let detail = "Request failed (" + response.status + ")";
+      const body = await response.json();
+      if (body && body.detail) detail = String(body.detail);
+      throw new Error(detail);
+    }
+    await loadCase(caseId, false);
+    await loadCases();
+  } catch (error) {
+    alert(error.message);
   }
 }
 

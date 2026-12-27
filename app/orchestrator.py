@@ -125,6 +125,8 @@ async def handle_turn(
     case: Case,
     text: str | None) -> TurnResult:
     if text is None:
+        if case.bot_paused:
+            return TurnResult(action="paused")
         return await start_contact(session, case)
 
     locale = case_locale(case, text)
@@ -132,6 +134,10 @@ async def handle_turn(
 
     if is_stop_message(text):
         return await handle_stop(session, case, locale)
+
+    if case.bot_paused:
+        await session.commit()
+        return TurnResult(action="paused")
 
     pending = await get_pending(session, case)
     extraction = await extract(case, text)

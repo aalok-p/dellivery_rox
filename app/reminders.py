@@ -32,6 +32,7 @@ async def find_due_reminders(session: AsyncSession, *, now: datetime | None = No
         select(Case)
         .where(
             Case.status == CaseStatus.AWAITING_REPLY.value,
+            Case.bot_paused.is_(False),
             Case.contacted_at.is_not(None),
             Case.contacted_at <= cutoff,
         )
@@ -110,6 +111,7 @@ async def find_no_reply_cases(session: AsyncSession, *, now: datetime | None = N
         select(Case)
         .where(
             Case.status == CaseStatus.REMINDER_SENT.value,
+            Case.bot_paused.is_(False),
             Case.updated_at <= cutoff,
         )
         .order_by(Case.updated_at.asc())
